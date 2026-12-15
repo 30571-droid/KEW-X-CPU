@@ -1,0 +1,362 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'sureekhongboon@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCategoryId(cat) {
+      return cat in [
+        'desktop-pc',
+        'notebook',
+        'gpu',
+        'cpu',
+        'ram',
+        'storage',
+        'monitor',
+        'gaming-gear',
+        'accessories',
+        'spare-parts',
+        'motherboard',
+        'psu',
+        'case'
+      ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Synced with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'sku',
+          'name',
+          'brand',
+          'categoryId',
+          'price',
+          'stock',
+          'warranty',
+          'image',
+          'description',
+          'targetAudience',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sku',
+          'name',
+          'brand',
+          'categoryId',
+          'price',
+          'originalPrice',
+          'stock',
+          'warranty',
+          'warrantyTh',
+          'image',
+          'description',
+          'descriptionTh',
+          'specs',
+          'targetAudience',
+          'isFlashSale',
+          'builderSlot',
+          'compatibility',
+          'updatedAt'
+        ])
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64 && data.sku.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 180
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 80
+        && data.categoryId is string && isValidCategoryId(data.categoryId)
+        && data.price is int && data.price >= 1 && data.price <= 10000000
+        && (!('originalPrice' in data) || (data.originalPrice is int && data.originalPrice >= data.price && data.originalPrice <= 10000000))
+        && data.stock is int && data.stock >= 0 && data.stock <= 100000
+        && data.warranty is string && data.warranty.size() >= 2 && data.warranty.size() <= 120
+        && (!('warrantyTh' in data) || (data.warrantyTh is string && data.warrantyTh.size() <= 120))
+        && data.image is string && data.image.size() <= 500
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 2000
+        && (!('descriptionTh' in data) || (data.descriptionTh is string && data.descriptionTh.size() <= 2000))
+        && (!('specs' in data) || (data.specs is map && data.specs.size() <= 24))
+        && data.targetAudience is list
+          && data.targetAudience.size() >= 1
+          && data.targetAudience.size() <= 5
+          && data.targetAudience[0] is string
+          && data.targetAudience.hasOnly(['students', 'office', 'gamers', 'corporate', 'general'])
+        && (!('isFlashSale' in data) || data.isFlashSale is bool)
+        && (!('builderSlot' in data) || (data.builderSlot is string && data.builderSlot in ['cpu', 'motherboard', 'ram', 'gpu', 'storage', 'psu', 'case']))
+        && (!('compatibility' in data) || (data.compatibility is map && data.compatibility.size() <= 10))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderNumber',
+          'customerUid',
+          'customerName',
+          'customerPhone',
+          'shippingAddress',
+          'postalCode',
+          'paymentMethod',
+          'subtotal',
+          'shippingFee',
+          'total',
+          'status',
+          'itemCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber',
+          'customerUid',
+          'customerName',
+          'customerPhone',
+          'customerEmail',
+          'shippingAddress',
+          'postalCode',
+          'notes',
+          'paymentMethod',
+          'hasPaymentSlip',
+          'paymentSlipRef',
+          'subtotal',
+          'shippingFee',
+          'total',
+          'status',
+          'itemCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 40 && data.orderNumber.matches('^[A-Z0-9\\-]+$')
+        && data.customerUid is string && isValidId(data.customerUid)
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.customerPhone is string && data.customerPhone.size() >= 9 && data.customerPhone.size() <= 20
+        && (!('customerEmail' in data) || (data.customerEmail is string && data.customerEmail.size() <= 160))
+        && data.shippingAddress is string && data.shippingAddress.size() >= 5 && data.shippingAddress.size() <= 400
+        && data.postalCode is string && data.postalCode.size() == 5 && data.postalCode.matches('^[0-9]{5}$')
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.paymentMethod is string && data.paymentMethod in ['PromptPay', 'Credit/Debit Card', 'Bank Transfer']
+        && (!('hasPaymentSlip' in data) || data.hasPaymentSlip is bool)
+        && (!('paymentSlipRef' in data) || (data.paymentSlipRef is string && data.paymentSlipRef.size() <= 500))
+        && data.subtotal is int && data.subtotal >= 1 && data.subtotal <= 50000000
+        && data.shippingFee is int && data.shippingFee >= 0 && data.shippingFee <= 5000
+        && data.total is int && data.total == data.subtotal + data.shippingFee
+        && data.status is string && data.status in ['Pending', 'Paid', 'Assembling', 'Shipped', 'Completed']
+        && data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data) {
+      return data.keys().hasAll(['productId', 'productName', 'sku', 'unitPrice', 'quantity', 'image'])
+        && data.keys().hasOnly(['productId', 'productName', 'sku', 'unitPrice', 'quantity', 'image'])
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 2 && data.productName.size() <= 180
+        && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64
+        && data.unitPrice is int && data.unitPrice >= 1 && data.unitPrice <= 10000000
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 99
+        && data.image is string && data.image.size() <= 500;
+    }
+
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['displayName', 'role', 'createdAt'])
+        && data.keys().hasOnly(['displayName', 'role', 'createdAt'])
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role is string && data.role in ['customer', 'admin']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['email', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'phone', 'defaultAddress', 'postalCode', 'updatedAt'])
+        && data.email is string && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 20))
+        && (!('defaultAddress' in data) || (data.defaultAddress is string && data.defaultAddress.size() <= 400))
+        && (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() == 5 && data.postalCode.matches('^[0-9]{5}$')))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPCBuild(data) {
+      return data.keys().hasAll(['name', 'slots', 'totalPrice', 'estimatedWattage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'slots', 'totalPrice', 'estimatedWattage', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.slots is map && data.slots.size() <= 7
+        && data.totalPrice is int && data.totalPrice >= 0 && data.totalPrice <= 50000000
+        && data.estimatedWattage is int && data.estimatedWattage >= 0 && data.estimatedWattage <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, write: if false;
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId);
+      allow list: if existing().price >= 1;
+      allow create: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerifiedUser()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sku',
+          'name',
+          'brand',
+          'categoryId',
+          'price',
+          'originalPrice',
+          'stock',
+          'warranty',
+          'warrantyTh',
+          'image',
+          'description',
+          'descriptionTh',
+          'specs',
+          'targetAudience',
+          'isFlashSale',
+          'builderSlot',
+          'compatibility',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isVerifiedUser() && (existing().customerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().customerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().customerUid == request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().customerUid == existing().customerUid
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+        && isAdmin()
+        && (existing().status != 'Completed' || isAdmin());
+      allow delete: if isValidId(orderId) && isAdmin();
+
+      match /items/{itemId} {
+        allow get: if isValidId(orderId)
+          && isValidId(itemId)
+          && isVerifiedUser()
+          && (get(/databases/$(database)/documents/orders/$(orderId)).data.customerUid == request.auth.uid || isAdmin());
+        allow list: if isVerifiedUser()
+          && (get(/databases/$(database)/documents/orders/$(orderId)).data.customerUid == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser()
+          && isValidId(orderId)
+          && isValidId(itemId)
+          && isValidOrderItem(incoming())
+          && existsAfter(/databases/$(database)/documents/orders/$(orderId))
+          && (getAfter(/databases/$(database)/documents/orders/$(orderId)).data.customerUid == request.auth.uid || isAdmin());
+        allow update, delete: if isValidId(orderId) && isValidId(itemId) && isAdmin();
+      }
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPublic(incoming())
+        && incoming().role == 'customer'
+        && incoming().createdAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPublic(incoming())
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivate(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivate(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'defaultAddress', 'postalCode', 'updatedAt']);
+        allow delete: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+      }
+
+      match /builds/{buildId} {
+        allow get: if isValidId(userId) && isValidId(buildId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(buildId)
+          && isValidPCBuild(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(buildId)
+          && isValidPCBuild(incoming())
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slots', 'totalPrice', 'estimatedWattage', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(buildId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

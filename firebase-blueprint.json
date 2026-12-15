@@ -1,0 +1,409 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Computer hardware component, prebuilt PC, peripheral, or repair service listed in the KEW X CPU catalog.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique product SKU code"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180,
+          "description": "Product display name"
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Hardware manufacturer or brand"
+        },
+        "categoryId": {
+          "type": "string",
+          "enum": [
+            "desktop-pc",
+            "notebook",
+            "gpu",
+            "cpu",
+            "ram",
+            "storage",
+            "monitor",
+            "gaming-gear",
+            "accessories",
+            "spare-parts",
+            "motherboard",
+            "psu",
+            "case"
+          ],
+          "description": "Catalog category identifier"
+        },
+        "price": {
+          "type": "integer",
+          "description": "Selling price in THB"
+        },
+        "originalPrice": {
+          "type": "integer",
+          "description": "Optional pre-discount MSRP price in THB"
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Available inventory units"
+        },
+        "warranty": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Warranty label in English"
+        },
+        "warrantyTh": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional warranty label in Thai"
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Safe relative path or HTTPS image URL"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2000,
+          "description": "Product description in English"
+        },
+        "descriptionTh": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Optional product description in Thai"
+        },
+        "specs": {
+          "type": "object",
+          "description": "Key-value technical specification map"
+        },
+        "targetAudience": {
+          "type": "array",
+          "description": "Recommended user segment identifiers (max 5)"
+        },
+        "isFlashSale": {
+          "type": "boolean",
+          "description": "Yellow-tag monthly flash sale flag"
+        },
+        "builderSlot": {
+          "type": "string",
+          "enum": ["cpu", "motherboard", "ram", "gpu", "storage", "psu", "case"],
+          "description": "Optional PC Builder compatibility slot"
+        },
+        "compatibility": {
+          "type": "object",
+          "description": "Optional PC Builder compatibility metadata (socket, ramType, wattage, formFactor)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when product was last saved"
+        }
+      },
+      "required": [
+        "sku",
+        "name",
+        "brand",
+        "categoryId",
+        "price",
+        "stock",
+        "warranty",
+        "image",
+        "description",
+        "targetAudience",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer hardware or custom PC build order containing fulfillment status and private shipping PII.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9\\-]+$",
+          "description": "Human-readable order tracking code"
+        },
+        "customerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the customer placing the order"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Customer full name"
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 20,
+          "description": "Customer contact phone number"
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional customer email address"
+        },
+        "shippingAddress": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 400,
+          "description": "Customer delivery address"
+        },
+        "postalCode": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^[0-9]{5}$",
+          "description": "Thai 5-digit postal code"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional assembly or courier instructions"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["PromptPay", "Credit/Debit Card", "Bank Transfer"],
+          "description": "Selected payment channel"
+        },
+        "hasPaymentSlip": {
+          "type": "boolean",
+          "description": "Whether customer attached a payment slip"
+        },
+        "paymentSlipRef": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional payment slip reference label or URL"
+        },
+        "subtotal": {
+          "type": "integer",
+          "description": "Order item subtotal in THB"
+        },
+        "shippingFee": {
+          "type": "integer",
+          "description": "Shipping fee in THB (0 when subtotal >= 2500)"
+        },
+        "total": {
+          "type": "integer",
+          "description": "Grand total payable in THB"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Paid", "Assembling", "Shipped", "Completed"],
+          "description": "Fulfillment workflow status"
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Total line-item quantity in this order"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp at order creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp at last status update"
+        }
+      },
+      "required": [
+        "orderNumber",
+        "customerUid",
+        "customerName",
+        "customerPhone",
+        "shippingAddress",
+        "postalCode",
+        "paymentMethod",
+        "subtotal",
+        "shippingFee",
+        "total",
+        "status",
+        "itemCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Individual product line item stored in an order subcollection.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "unitPrice": {
+          "type": "integer"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": ["productId", "productName", "sku", "unitPrice", "quantity", "image"]
+    },
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Non-PII customer display record.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["displayName", "role", "createdAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated customer PII record (email, phone, shipping defaults).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "defaultAddress": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "postalCode": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^[0-9]{5}$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "PCBuild": {
+      "title": "PCBuild",
+      "description": "Saved custom PC Builder hardware configuration owned by a customer.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "slots": {
+          "type": "object",
+          "description": "Map of PCBuilderSlot to product ID strings"
+        },
+        "totalPrice": {
+          "type": "integer"
+        },
+        "estimatedWattage": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "slots", "totalPrice", "estimatedWattage", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted administrator marker keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable KEW X CPU product catalog; admin-only writes."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders isolated by customerUid or admin role."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Line items belonging to a parent order, gated by parent order ownership."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Non-PII customer display record."
+    },
+    "/users/{userId}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Isolated customer PII subcollection document readable/writable only by owner or admin."
+    },
+    "/users/{userId}/builds/{buildId}": {
+      "schema": { "$ref": "#/entities/PCBuild" },
+      "description": "Saved custom PC Builder configurations owned by a customer."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Read-only RBAC admin marker docs keyed by UID."
+    }
+  }
+}

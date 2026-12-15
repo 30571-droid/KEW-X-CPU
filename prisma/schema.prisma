@@ -1,0 +1,93 @@
+// Prisma Schema for KEW X CPU E-Commerce Hardware Store
+// Supports SQLite (local dev) or PostgreSQL (production)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  ASSEMBLING
+  SHIPPED
+  COMPLETED
+}
+
+enum PaymentMethod {
+  PROMPTPAY
+  CARD
+  BANK_TRANSFER
+}
+
+model Category {
+  id          String    @id
+  nameEn      String
+  nameTh      String
+  description String
+  sortOrder   Int       @default(0)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id             String      @id @default(cuid())
+  sku            String      @unique
+  name           String
+  brand          String
+  categoryId     String
+  category       Category    @relation(fields: [categoryId], references: [id])
+  price          Int
+  originalPrice  Int?
+  stock          Int         @default(0)
+  warranty       String
+  image          String
+  description    String
+  specs          Json
+  targetAudience String[]
+  isFlashSale    Boolean     @default(false)
+  builderRole    String?
+  socket         String?
+  ramType        String?
+  wattage        Int?
+  formFactor     String?
+  orderItems     OrderItem[]
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  orderNumber     String        @unique
+  customerName    String
+  customerPhone   String
+  customerEmail   String?
+  shippingAddress String
+  postalCode      String
+  notes           String?
+  paymentMethod   PaymentMethod
+  paymentSlipUrl  String?
+  subtotal        Int
+  shippingFee     Int
+  total           Int
+  status          OrderStatus   @default(PENDING)
+  items           OrderItem[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product @relation(fields: [productId], references: [id])
+  productName String
+  unitPrice   Int
+  quantity    Int
+}

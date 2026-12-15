@@ -1,0 +1,6 @@
+{
+  "name": "KEW X CPU",
+  "description": "KEW X CPU — Modern Computer Hardware & IT Store, Custom PC Builder, and Admin Management Platform. More than a computer, it's an opportunity for the future.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
